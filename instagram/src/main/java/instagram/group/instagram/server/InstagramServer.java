@@ -5,10 +5,10 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +26,9 @@ import instagram.group.instagram.repository.MessageRepository;
 public class InstagramServer implements CommandLineRunner
 {
     private final int port = 8080;
-    private final List<UserHandler> users = Collections.synchronizedList(new ArrayList<>());
+    // CopyOnWriteArrayList : chaque boucle parcourt une copie de la liste,
+    // donc pas de ConcurrentModificationException si un user se déconnecte pendant un envoi
+    private final List<UserHandler> users = new CopyOnWriteArrayList<>();
 
     @Autowired
     private MessageRepository messageRepository;
@@ -63,13 +65,10 @@ public class InstagramServer implements CommandLineRunner
         saveMessage(sender, messageText);
 
         String outbound = sender + ": " + messageText;
-        synchronized(users)
+        for (UserHandler user : users) 
         {
-            for (UserHandler user : users) 
-            {
-                if (user != fromUser) 
-                    {user.send(outbound);}
-            }
+            if (user != fromUser) 
+                {user.send(outbound);}
         }
     }
 
