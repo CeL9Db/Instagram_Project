@@ -104,4 +104,55 @@ class UserHandlerTest
 
         assertEquals(List.of("ERROR: Usage: /login email password"), reponses);
     }
+
+    // ---------- inscription ----------
+
+    @Test
+    void register_nouveauCompte_enregistreLeClient() throws Exception
+    {
+        when(server.getClientRepository()).thenReturn(clientRepository);
+        when(clientRepository.findByEmail("bob@mail.fr")).thenReturn(Optional.empty());
+        when(clientRepository.findByNickname("bob")).thenReturn(Optional.empty());
+        UserHandler handler = new UserHandler(socket, server);
+
+        List<String> reponses = executer(handler, "/register bob bob@mail.fr motdepasse");
+
+        assertEquals(List.of("REGISTER_SUCCESS|bob"), reponses);
+        ArgumentCaptor<Client> captor = ArgumentCaptor.forClass(Client.class);
+        verify(clientRepository).save(captor.capture());
+        Client client = captor.getValue();
+        assertEquals("bob", client.getNickname());
+        assertEquals("bob@mail.fr", client.getEmail());
+        assertTrue(client.isStatus());
+        verify(server).addActiveUser("bob", handler);
+    }
+
+    @Test
+    void register_emailDejaUtilise_refuse() throws Exception
+    {
+        when(server.getClientRepository()).thenReturn(clientRepository);
+        when(clientRepository.findByEmail("bob@mail.fr"))
+            .thenReturn(Optional.of(creerClient("bob", "bob@mail.fr", "x")));
+        UserHandler handler = new UserHandler(socket, server);
+
+        List<String> reponses = executer(handler, "/register bob2 bob@mail.fr motdepasse");
+
+        assertEquals(List.of("ERROR: Email already exists"), reponses);
+        verify(clientRepository, never()).save(any());
+    }
+
+    @Test
+    void register_pseudoDejaUtilise_refuse() throws Exception
+    {
+        when(server.getClientRepository()).thenReturn(clientRepository);
+        when(clientRepository.findByEmail("nouveau@mail.fr")).thenReturn(Optional.empty());
+        when(clientRepository.findByNickname("bob"))
+            .thenReturn(Optional.of(creerClient("bob", "bob@mail.fr", "x")));
+        UserHandler handler = new UserHandler(socket, server);
+
+        List<String> reponses = executer(handler, "/register bob nouveau@mail.fr motdepasse");
+
+        assertEquals(List.of("ERROR: Nickname already exists"), reponses);
+        verify(clientRepository, never()).save(any());
+    }
 }
