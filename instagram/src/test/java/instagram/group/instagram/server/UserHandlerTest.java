@@ -155,4 +155,59 @@ class UserHandlerTest
         assertEquals(List.of("ERROR: Nickname already exists"), reponses);
         verify(clientRepository, never()).save(any());
     }
+
+    // ---------- messages ----------
+
+    @Test
+    void message_sansConnexion_estRefuse() throws Exception
+    {
+        UserHandler handler = new UserHandler(socket, server);
+
+        List<String> reponses = executer(handler, "bonjour");
+
+        assertEquals(List.of("ERROR: You must login first. Use /login email password"), reponses);
+        verify(server, never()).broadcast(anyString(), any());
+    }
+
+    @Test
+    void messagePrive_estTransmisAuServeur() throws Exception
+    {
+        UserHandler handler = new UserHandler(socket, server);
+
+        List<String> reponses = executer(handler, "/user:alice", "/msg bob|salut");
+
+        verify(server).sendDirectMessage("alice", "bob", "salut");
+        assertEquals(List.of("MSG_SENT|bob|salut"), reponses);
+    }
+
+    @Test
+    void messageATous_utiliseLeBroadcast() throws Exception
+    {
+        UserHandler handler = new UserHandler(socket, server);
+
+        executer(handler, "/user:alice", "/msg ALL|bonjour tout le monde");
+
+        verify(server).broadcast("alice|bonjour tout le monde", handler);
+    }
+
+    @Test
+    void messageMalForme_renvoieLUsage() throws Exception
+    {
+        UserHandler handler = new UserHandler(socket, server);
+
+        List<String> reponses = executer(handler, "/user:alice", "/msg bob sans barre");
+
+        assertEquals(List.of("ERROR: Usage: /msg target|text"), reponses);
+    }
+
+    @Test
+    void messageDeGroupe_estTransmisAuServeur() throws Exception
+    {
+        UserHandler handler = new UserHandler(socket, server);
+
+        List<String> reponses = executer(handler, "/user:alice", "/gmsg projet|reunion a 14h");
+
+        verify(server).sendGroupMessage("alice", "projet", "reunion a 14h");
+        assertEquals(List.of("MSG_GROUP_SENT|projet|reunion a 14h"), reponses);
+    }
 }
