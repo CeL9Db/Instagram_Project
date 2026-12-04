@@ -210,4 +210,43 @@ class UserHandlerTest
         verify(server).sendGroupMessage("alice", "projet", "reunion a 14h");
         assertEquals(List.of("MSG_GROUP_SENT|projet|reunion a 14h"), reponses);
     }
+
+    // ---------- groupes ----------
+
+    @Test
+    void ajoutMembre_reussi_confirmeAuClient() throws Exception
+    {
+        when(server.addMemberToGroup("projet", "carol", "alice")).thenReturn(null);
+        UserHandler handler = new UserHandler(socket, server);
+
+        List<String> reponses = executer(handler, "/user:alice", "/add_member projet carol");
+
+        assertEquals(List.of("MEMBER_ADDED|projet|carol"), reponses);
+    }
+
+    @Test
+    void ajoutMembre_refuse_renvoieLErreurDuServeur() throws Exception
+    {
+        when(server.addMemberToGroup("projet", "carol", "bob"))
+            .thenReturn("Only the group admin can add members");
+        UserHandler handler = new UserHandler(socket, server);
+
+        List<String> reponses = executer(handler, "/user:bob", "/add_member projet carol");
+
+        assertEquals(List.of("ERROR: Only the group admin can add members"), reponses);
+    }
+
+    // ---------- déconnexion ----------
+
+    @Test
+    void exit_arreteLaLectureEtRetireLUtilisateur() throws Exception
+    {
+        UserHandler handler = new UserHandler(socket, server);
+
+        executer(handler, "exit", "/user:alice");
+
+        verify(server, never()).addActiveUser(anyString(), any());	// la ligne après exit n'est pas lue
+        verify(server).deleteUser(handler);
+        verify(socket).close();
+    }
 }
